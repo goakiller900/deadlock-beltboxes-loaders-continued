@@ -161,7 +161,8 @@ add_stack_pair("coal-match")
 local coal_match = update("coal-match")
 expect_equal(coal_match.burnt_result, "deadlock-stack-ash-match", "matching residue density uses the normal residue stack")
 expect_energy(coal_match, 20, "matching stacked fuel preserves total energy")
-expect_equal(coal_match.fuel_category, "chemical", "fuel category is copied")
+expect_equal((coal_match.fuel_categories or {})[1], "chemical", "legacy fuel category is converted to the current list")
+expect(coal_match.fuel_category == nil, "legacy fuel category is not written to the stacked item")
 expect_equal(coal_match.fuel_acceleration_multiplier, 1.2, "fuel acceleration multiplier is copied")
 expect_equal(coal_match.fuel_top_speed_multiplier, 1.1, "fuel top speed multiplier is copied")
 expect_equal(coal_match.fuel_emissions_multiplier, 0.8, "fuel emissions multiplier is copied")
@@ -800,6 +801,118 @@ expect(data.raw.item[platform_fuel.burnt_result].allow_decomposition == nil, "bu
 local platform_recipe = data.raw.recipe["deadlock-stacked-fuel-residue-unpack-platform-residue-5"]
 expect(platform_recipe.group == nil, "bundle recipe has no invalid group field")
 expect_equal(update("platform-fuel").burnt_result, platform_fuel.burnt_result, "repeated bundle synchronization is idempotent")
+
+-- Modern category lists must be copied, refreshed and cleared with the fuel.
+DBL.STACK_SIZE = 5
+local modern_source = add_item("modern-fuel", {
+	fuel_value = "2MJ",
+	fuel_categories = {"chemical", "nutrients"},
+	fuel_category = "obsolete-category",
+})
+local modern_stack = add_stack_pair("modern-fuel")
+modern_stack.fuel_categories = {}
+modern_stack.fuel_category = "stale-category"
+update("modern-fuel")
+expect_energy(modern_stack, 10, "modern stacked fuel preserves energy")
+expect_equal(#(modern_stack.fuel_categories or {}), 2, "all modern categories replace an empty stacked list")
+expect_equal((modern_stack.fuel_categories or {})[2], "nutrients", "modern categories take priority over the legacy field")
+expect(modern_stack.fuel_categories ~= modern_source.fuel_categories, "category lists are not shared with the source")
+expect(modern_stack.fuel_category == nil, "stale legacy category is removed")
+modern_source.fuel_categories = {"biofuel"}
+update("modern-fuel")
+expect_equal((modern_stack.fuel_categories or {})[1], "biofuel", "late category changes are synchronized")
+expect_equal(#(modern_stack.fuel_categories or {}), 1, "removed source categories are discarded")
+modern_source.fuel_value = nil
+update("modern-fuel")
+expect(modern_stack.fuel_categories == nil, "removing fuel also removes modern categories")
+
+local legacy_source = add_item("legacy-category-fuel", {
+	fuel_value = "1MJ", fuel_categories = {}, fuel_category = "custom-fuel",
+})
+add_stack_pair("legacy-category-fuel")
+expect_equal((update("legacy-category-fuel").fuel_categories or {})[1], "custom-fuel", "an empty modern list can use an explicit legacy category")
+expect_equal(legacy_source.fuel_category, "custom-fuel", "normalization does not modify the source")
+
+for _, categories in ipairs({{}, "chemical", {false}, {""}, {[2] = "chemical"}, {category = "chemical"}}) do
+	local source = add_item("invalid-category-fuel", {fuel_value = "1MJ", fuel_categories = categories})
+	local stack = add_stack_pair(source.name)
+	stack.fuel_categories = {"stale"}
+	stack.fuel_category = "stale"
+	update(source.name)
+	expect(stack.fuel_value == nil, "invalid categories cannot leave a category-less fuel")
+	expect(stack.fuel_categories == nil and stack.fuel_category == nil, "invalid categories clear stale fuel categories")
+end
+add_item("missing-category-fuel", {fuel_value = "1MJ"})
+add_stack_pair("missing-category-fuel")
+expect(update("missing-category-fuel").fuel_value == nil, "missing source categories do not default to chemical")
+add_item("unsafe-modern-fuel", {
+	fuel_value = "1MJ", fuel_categories = {"biofuel"}, burnt_result = "missing-modern-residue",
+})
+add_stack_pair("unsafe-modern-fuel")
+local unsafe_modern_stack = update("unsafe-modern-fuel")
+expect(unsafe_modern_stack.fuel_value == nil and unsafe_modern_stack.fuel_categories == nil,
+	"an unsafe modern burnt result clears both fuel value and categories")
+
+-- Exercise the public API and final-fixes path with the PlanetsLib late-write
+-- guard from lib/global-variable-checks.lua (2.2.2+). A nil fuel_category write
+-- also invokes this guard and can leave an empty fuel_categories table.
+require("prototypes.create_stack")
+require("prototypes.public")
+settings.startup["deadlock-enable-beltboxes"] = {value = true}
+settings.startup["deadlock-stacking-hide-unstacking"] = {value = false}
+data.raw["item-group"].logistics = {name = "logistics"}
+data.raw["item-subgroup"]["raw-material"] = {name = "raw-material", group = "logistics"}
+local legacy_writes = 0
+local function install_category_guard(item)
+	local categories = item.fuel_categories or {}
+	if item.fuel_category then table.insert(categories, item.fuel_category) end
+	rawset(item, "fuel_categories", categories)
+	rawset(item, "fuel_category", nil)
+	setmetatable(item, {__newindex = function(t, k, v)
+		if k == "fuel_category" then
+			legacy_writes = legacy_writes + 1
+			local current = rawget(t, "fuel_categories") or {}
+			local found = false
+			for _, category in ipairs(current) do
+				if category == v then found = true; break end
+			end
+			if not found then table.insert(current, v) end
+			rawset(t, "fuel_categories", current)
+		else
+			rawset(t, k, v)
+		end
+	end})
+end
+
+for _, name in ipairs({"wood", "spoilage", "yumako", "non-fuel"}) do
+	local source = add_item(name, {
+		type = name == "yumako" and "capsule" or "item",
+		fuel_value = name ~= "non-fuel" and "2MJ" or nil,
+		fuel_categories = name ~= "non-fuel" and {"chemical"} or nil,
+	})
+	deadlock.add_stack(name, "__test__/stack.png", nil, 64, source.type)
+	local stack = data.raw.item["deadlock-stack-" .. name]
+	if source.fuel_value then
+		expect_equal((stack.fuel_categories or {})[1], "chemical", name .. " has categories immediately after API creation")
+	end
+	install_category_guard(stack)
+end
+data.raw.item.wood.fuel_categories = {"biofuel", "chemical"}
+local moved_source = data.raw.capsule.yumako
+data.raw.capsule.yumako = nil
+moved_source.type = "module"
+moved_source.fuel_categories = {"nutrients"}
+data.raw.module = data.raw.module or {}
+data.raw.module.yumako = moved_source
+
+dofile("data-final-fixes.lua")
+expect_equal((data.raw.item["deadlock-stack-wood"].fuel_categories or {})[1], "biofuel", "final fixes refresh wood fuel categories")
+expect_equal((data.raw.item["deadlock-stack-spoilage"].fuel_categories or {})[1], "chemical", "final fixes preserve spoilage fuel categories under the guard")
+expect_equal((data.raw.item["deadlock-stack-yumako"].fuel_categories or {})[1], "nutrients", "final fixes resolve categories after a source prototype changes type")
+expect(data.raw.item["deadlock-stack-non-fuel"].fuel_categories == nil, "guarded non-fuels have no stale categories")
+deadlock.deferred_stacked_item_updates()
+expect_equal((data.raw.item["deadlock-stack-spoilage"].fuel_categories or {})[1], "chemical", "repeated deferred updates preserve guarded categories")
+expect_equal(legacy_writes, 0, "fuel synchronization never writes the retired field, including nil")
 
 if failures > 0 then
 	for _, message in ipairs(messages) do

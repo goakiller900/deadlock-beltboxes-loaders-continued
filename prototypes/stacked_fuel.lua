@@ -30,7 +30,6 @@ local item_prototype_types = {
 }
 
 local fuel_properties = {
-	"fuel_category",
 	"fuel_acceleration_multiplier",
 	"fuel_top_speed_multiplier",
 	"fuel_emissions_multiplier",
@@ -388,18 +387,58 @@ local function multiply_number_unit(property, multiplier)
 	return multiplied .. unit
 end
 
+local function clear_legacy_fuel_category(stacked_item)
+	-- PlanetsLib intercepts even nil writes to an absent fuel_category field.
+	-- Only delete an existing legacy field; never create a deprecated write.
+	if stacked_item.fuel_category ~= nil then
+		stacked_item.fuel_category = nil
+	end
+end
+
+local function source_fuel_categories(source_item)
+	local categories = source_item.fuel_categories
+	if categories == nil or (type(categories) == "table" and next(categories) == nil) then
+		-- Older bridge mods may still supply the single-category property.
+		categories = {source_item.fuel_category}
+	end
+	if type(categories) ~= "table" or #categories == 0 then
+		return nil
+	end
+	local count = 0
+	for index, category in pairs(categories) do
+		if type(index) ~= "number" or index < 1 or index % 1 ~= 0
+			or type(category) ~= "string" or category == ""
+		then
+			return nil
+		end
+		count = count + 1
+	end
+	if count ~= #categories then
+		return nil
+	end
+	return categories
+end
+
 local function remove_fuel_properties(stacked_item)
 	stacked_item.fuel_value = nil
 	stacked_item.burnt_result = nil
+	stacked_item.fuel_categories = nil
+	clear_legacy_fuel_category(stacked_item)
 	for _, property_name in ipairs(fuel_properties) do
 		stacked_item[property_name] = nil
 	end
 end
 
 local function apply_fuel_properties(stacked_item, source_item, represented_count)
+	local categories = source_fuel_categories(source_item)
+	if not categories then
+		return false
+	end
+	clear_legacy_fuel_category(stacked_item)
 	for _, property_name in ipairs(fuel_properties) do
 		stacked_item[property_name] = copy(source_item[property_name])
 	end
+	stacked_item.fuel_categories = copy(categories)
 	stacked_item.fuel_value = multiply_number_unit(source_item.fuel_value, represented_count)
 	return stacked_item.fuel_value ~= nil
 end
@@ -726,7 +765,7 @@ function DBL.update_stacked_fuel(stacked_item_name, source_item_name, source_ite
 	local existing_result = stacked_item.burnt_result
 	if not apply_fuel_properties(stacked_item, source_item, source_ratio.numerator) then
 		DBL.log_warning(string.format(
-			"Disabling fuel behavior for %s because its fuel value cannot be multiplied safely",
+			"Disabling fuel behavior for %s because its fuel value or categories cannot be represented safely",
 			stacked_item_name
 		))
 		remove_fuel_properties(stacked_item)

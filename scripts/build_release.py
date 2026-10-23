@@ -22,6 +22,8 @@ EXCLUDED_TOP_LEVEL = {
     ".idea",
     ".vscode",
     "dist",
+    "Issues",
+    "issues",
     "scripts",
     "tests",
     "__pycache__",

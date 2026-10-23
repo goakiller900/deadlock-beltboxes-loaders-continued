@@ -8,8 +8,9 @@ mocked Factorio environments:
   to `module` before deferred final-fixes validation.
 - `stacked_fuel_spec.lua` covers repository-derived stack densities, canonical
   and batch recipe validation, matching and mismatched residues, exact bundle
-  reuse, current fuel properties, third-party conflicts, and fail-closed
-  behavior.
+  reuse, current fuel properties, third-party conflicts, modern and legacy fuel
+  categories, PlanetsLib's late-write guard through the public API and final
+  fixes, and fail-closed behavior.
 - `stacked_spoilage_spec.lua` covers copied spoil timers, matching stacked
   results, deterministic exact-count bundles, exact trigger repetition,
   probability and quality fields, partial-stack counts, idempotence, and

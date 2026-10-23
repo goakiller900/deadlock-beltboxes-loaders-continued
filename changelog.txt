@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 7.1.1
+Date: 23. 10. 2026
+  Bugfixes:
+    - Fixed startup failures for stacked wood, spoilage and other fuels with PlanetsLib 2.2.2+ on Factorio 2.1.20+.
+    - Stacked fuels now copy and refresh the source fuel_categories list during creation and deferred updates, including capsule and module sources.
+    - Legacy bridge-mod fuel_category inputs are converted without writing the retired field to generated items or triggering PlanetsLib's compatibility guard.
+    - Removed the final-fixes chemical-category fallback. Stale categories are now cleared when stacked fuel behavior is disabled.
+    - Added regression tests for multiple fuel categories, late source changes and the PlanetsLib late-write guard.
+  Credits:
+    - Thanks to dziugas1959 and Smario9000 for reporting the stacked-fuel startup failures and PlanetsLib compatibility issue.
+---------------------------------------------------------------------------------------------------
 Version: 7.1.0
 Date: 09. 10. 2026
   Bugfixes:
