@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 7.1.2
+Date: 02. 12. 2026
+  Bugfixes:
+    - Fixed startup failure with Krastorio 2 Spaced Out 2.0.19 after it removes the kr-smelting-crafting item group.
+    - Generated stacking subgroups now follow current item groups, support tabs added later, and safely retain rows whose original tab was removed without recreating that tab.
+    - Added regression coverage for removed and reassigned crafting groups, late-added groups, and unrelated subgroup preservation.
+  Credits:
+    - Thanks to guyfromnowhere for reporting the Krastorio 2 Spaced Out incompatibility.
+---------------------------------------------------------------------------------------------------
 Version: 7.1.1
 Date: 23. 10. 2026
   Bugfixes:

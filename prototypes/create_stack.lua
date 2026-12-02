@@ -2,6 +2,7 @@ local DBL = require("prototypes.shared")
 require("prototypes.stacked_weight")
 require("prototypes.stacked_fuel")
 require("prototypes.stacked_spoilage")
+local stacked_groups = require("prototypes.stacked_groups")
 
 -- Only types accepted by the public stacking API may replace a queued source item.
 -- Other mods can move a prototype between item categories before final fixes.
@@ -20,14 +21,6 @@ local function resolve_item_type(item_name, registered_type)
 		end
 	end
 	return nil
-end
-
-local function get_group(item, item_type)
-	local g = data.raw["item-group"][data.raw["item-subgroup"][data.raw[item_type][item].subgroup].group].name
-	if not g then
-		g = "intermediate-products"
-	end
-	return g
 end
 
 local function get_localised_name(item_name, item_type)
@@ -79,7 +72,7 @@ function DBL.create_stacked_item(item_name, item_type, graphic_path, icon_size, 
 			icons = stacked_icons,
 			stack_size = math.floor(data.raw[item_type][item_name].stack_size/stack_size),
 			flags = {},
-			subgroup = string.format("stacks-%s", get_group(item_name, item_type)),
+			subgroup = stacked_groups.for_item(item_name, item_type),
 			order = DBL.item_order[item_name],
 			allow_decomposition = false,
 			auto_recycle = false,
@@ -114,7 +107,11 @@ function DBL.update_stacked_item(item_name, item_type)
 	end
 
 	local stack_size = deadlock.get_item_stack_density(item_name, item_type)
-	data.raw.item[stacked_item_name].subgroup = string.format("stacks-%s", get_group(item_name, item_type))
+	data.raw.item[stacked_item_name].subgroup = stacked_groups.for_item(item_name, item_type)
+	for _, prefix in ipairs({"deadlock-stacks-stack-", "deadlock-stacks-unstack-"}) do
+		local recipe = data.raw.recipe[prefix .. item_name]
+		if recipe then recipe.subgroup = data.raw.item[stacked_item_name].subgroup end
+	end
 	data.raw.item[stacked_item_name].stack_size = math.floor(data.raw[item_type][item_name].stack_size/stack_size)
 	data.raw.item[stacked_item_name].localised_name = {"item-name.deadlock-stacking-stack", get_localised_name(item_name, item_type), tostring(stack_size)}
 	if data.raw[item_type][item_name].stack_size % stack_size > 0 then

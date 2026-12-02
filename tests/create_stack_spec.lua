@@ -162,6 +162,16 @@ shared.deferred_stacked_item_updates()
 expect(destroyed == nil and data.raw.item["deadlock-stack-fawogae"] ~= nil,
 	"subsequent deferred updates preserve a converted source")
 
+-- A tab introduced later must work for both the stacked item and its recipes.
+data.raw["item-group"].late = {name = "late"}
+data.raw["item-subgroup"].late = {name = "late", group = "late"}
+fawogae.subgroup = "late"
+shared.deferred_stacked_item_updates()
+expect(stack.subgroup == "stacks-late", "deferred item follows a late-added crafting tab")
+expect(data.raw["item-subgroup"]["stacks-late"].group == "late", "late stack subgroup exists")
+expect(data.raw.recipe["deadlock-stacks-stack-fawogae"].subgroup == "stacks-late", "stack recipe follows current tab")
+expect(data.raw.recipe["deadlock-stacks-unstack-fawogae"].subgroup == "stacks-late", "unstack recipe follows current tab")
+
 if failures > 0 then
 	error(string.format("%d of %d create-stack assertions failed", failures, assertions))
 end

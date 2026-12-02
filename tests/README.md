@@ -3,6 +3,10 @@
 The Lua specifications run data-stage and runtime helper logic against small
 mocked Factorio environments:
 
+- `stacked_groups_spec.lua` covers the Krastorio 2 Spaced Out removed-tab
+  startup regression, final-fixes repair, late tabs, missing source subgroups,
+  preserved subgroup identities and unrelated rows, and idempotence.
+
 - `create_stack_spec.lua` covers fail-closed cleanup when another mod removes a
   source prototype, and preservation of a stacked source changed from `item`
   to `module` before deferred final-fixes validation.

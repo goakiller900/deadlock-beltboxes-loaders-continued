@@ -73,15 +73,9 @@ if not data.raw["item-subgroup"]["beltboxes"] then
 end
 
 -- make a subgroup at the bottom of each crafting tab
+local stacked_groups = require("prototypes.stacked_groups")
 for _, group in pairs(data.raw["item-group"]) do
-	data:extend({
-		{
-			type = "item-subgroup",
-			name = string.format("stacks-%s", group.name),
-			group = group.name,
-			order = "zzzzz",
-		},
-	})
+	stacked_groups.ensure(group.name)
 end
 
 -- meta-tables for item/recipe order

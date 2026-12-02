@@ -304,3 +304,12 @@ If stacked items, recipes, beltboxes, or loaders are missing:
 4. Verify that the item, belt, recipe, and technology names used by your bridge mod actually exist.
 
 Invalid prototype names or invalid recipe/category data can stop Factorio during startup. Read the full error message; it usually points directly to the bad prototype.
+
+## 7.1.2 compatibility fix
+
+Fixes the startup error `item-group with name 'kr-smelting-crafting' does not exist`
+reported with Krastorio 2 Spaced Out 2.0.19. Generated stacking rows are repaired
+when another mod removes their crafting tab. Stacks follow their source item's
+current group, including groups added after initial data loading. Existing stack
+and recipe identities are preserved; removed crafting tabs are not recreated.
+Thanks to guyfromnowhere for the report.
